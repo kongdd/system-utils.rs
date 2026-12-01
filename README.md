@@ -1,7 +1,7 @@
-# system-media
+# system-utils
 
-[![CI](https://github.com/kongdd/system-media.rs/actions/workflows/ci.yml/badge.svg)](https://github.com/kongdd/system-media.rs/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/kongdd/system-media.rs/graph/badge.svg)](https://codecov.io/gh/kongdd/system-media.rs)
+[![CI](https://github.com/kongdd/system-utils.rs/actions/workflows/ci.yml/badge.svg)](https://github.com/kongdd/system-utils.rs/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/kongdd/system-utils.rs/graph/badge.svg)](https://codecov.io/gh/kongdd/system-utils.rs)
 
 `clipboard-image` 将剪贴板图片导出为 PNG，`audio-player` 播放本地 MP3 文件，`add-path` 将目录加入 Windows 当前用户的 PATH。
 

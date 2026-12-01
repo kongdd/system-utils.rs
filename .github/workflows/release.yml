@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-arm64, windows-x64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install MinGW-w64
+        if: matrix.platform == 'windows-x64'
+        run: brew install mingw-w64
+      - name: Build distribution
+        run: ./scripts/build-dist.sh "${{ matrix.platform }}"
+      - name: Package and upload release asset
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          archive=$(python3 -c 'import os, tomllib; w = tomllib.load(open("Cargo.toml", "rb"))["workspace"]; print("{}_v{}_{}.zip".format(w["metadata"]["name"], w["package"]["version"], os.environ["PLATFORM"]))')
+          ditto -c -k --keepParent "dist/$PLATFORM" "$archive"
+          gh release upload "$RELEASE_TAG" "$archive" --clobber
