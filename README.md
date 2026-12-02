@@ -44,7 +44,14 @@ cargo install --path crates/lines
 ./scripts/build-dist.sh windows-x64
 ```
 
-`dist/windows-x64/` 包含 `add-path.exe`、`clipboard-image.exe`、`audio-player.exe`、`lines.exe`、`edge-tts-rust.exe` 和 `edge-tts-rust` 的 MIT 许可证。
+在 Windows 中解压后，打开包目录，在 PowerShell 中运行：
+
+```powershell
+.\bin-helper.exe install .\bin
+.\bin-helper.exe list
+```
+
+`bin-helper install <目录>` 将指定目录顶层的 exe 复制到当前用户的 `~/.local/bin`，覆盖同名文件，并将目标目录加入用户 PATH。重新打开终端后生效。`bin-helper list` 按名称列出已登记且仍存在的工具和来源文件路径；手动复制或旧版安装的工具不会自动登记。要在任意目录运行 `bin-helper`，可将 `bin-helper.exe` 也复制到 `~/.local/bin`。
 
 在 Apple Silicon Mac 上构建整套工具（需 rustup 和 Xcode 命令行工具）：
 

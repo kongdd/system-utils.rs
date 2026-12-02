@@ -4,6 +4,7 @@ use std::{
     env,
     ffi::{OsStr, OsString},
     io,
+    os::windows::ffi::{OsStrExt, OsStringExt},
     path::Path,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging as win;
@@ -49,7 +50,7 @@ fn append_to_path(environment: &RegKey, dir: &Path) -> io::Result<bool> {
         Err(err) if err.kind() == io::ErrorKind::NotFound => (OsString::new(), REG_SZ),
         Err(err) => return Err(err),
     };
-    if contains(&path) {
+    if contains(&path) || (kind == REG_EXPAND_SZ && contains(&expand_environment(&path)?)) {
         return Ok(false);
     }
 
@@ -62,6 +63,30 @@ fn append_to_path(environment: &RegKey, dir: &Path) -> io::Result<bool> {
     value.vtype = kind;
     environment.set_raw_value("Path", &value)?;
     Ok(true)
+}
+
+fn expand_environment(value: &OsStr) -> io::Result<OsString> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn ExpandEnvironmentStringsW(src: *const u16, dst: *mut u16, size: u32) -> u32;
+    }
+
+    let source: Vec<u16> = value.encode_wide().chain(Some(0)).collect();
+    let mut buffer = Vec::new();
+    loop {
+        // SAFETY: source is NUL-terminated and buffer has the specified capacity.
+        let size = unsafe {
+            ExpandEnvironmentStringsW(source.as_ptr(), buffer.as_mut_ptr(), buffer.len() as u32)
+        };
+        if size == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if size as usize <= buffer.len() {
+            buffer.truncate(size as usize - 1);
+            return Ok(OsString::from_wide(&buffer));
+        }
+        buffer.resize(size as usize, 0);
+    }
 }
 
 fn notify_environment_changed() {

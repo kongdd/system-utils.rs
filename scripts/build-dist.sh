@@ -26,12 +26,18 @@ build() (
 
     release="target/$target/release"
     dist="dist/$platform"
+    rm -rf -- "$dist"
     mkdir -p "$dist"
-    cp "$release/clipboard-image$suffix" "$release/audio-player$suffix" "$release/lines$suffix" \
-        "$work/bin/edge-tts-rust$suffix" "$work/edge-tts-rust-LICENSE" "$dist/"
+    local tools="$dist"
     if [[ "$platform" == windows-x64 ]]; then
-        cp "$release/add-path.exe" "$dist/"
+        tools="$dist/bin"
+        mkdir -p "$tools"
+        cp "$release/add-path.exe" "$tools/"
+        cp "$release/bin-helper.exe" "$dist/"
     fi
+    cp "$release/clipboard-image$suffix" "$release/audio-player$suffix" "$release/lines$suffix" \
+        "$work/bin/edge-tts-rust$suffix" "$tools/"
+    cp "$work/edge-tts-rust-LICENSE" "$dist/"
 )
 
 usage() {

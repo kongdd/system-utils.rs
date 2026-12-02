@@ -11,4 +11,12 @@ rustup run stable cargo build --workspace --bins --release \
 name=$(awk -F '"' '/^\[workspace.metadata\]/{section=1; next} /^\[/{section=0} section && /^name = /{print $2; exit}' Cargo.toml)
 version=$(awk -F '"' '/^\[workspace.package\]/{section=1; next} /^\[/{section=0} section && /^version = /{print $2; exit}' Cargo.toml)
 : "${name:?Missing workspace name}" "${version:?Missing workspace version}"
-zip -j -FS "target/${name}_v${version}_windows-x64.zip" target/x86_64-pc-windows-gnu/release/*.exe
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+release=target/x86_64-pc-windows-gnu/release
+mkdir "$work/bin"
+cp "$release/bin-helper.exe" "$work/"
+cp "$release"/{add-path,audio-player,clipboard-image,lines,nas-path,remote-editor,remote-open,remote-run}.exe "$work/bin/"
+archive="$PWD/target/${name}_v${version}_windows-x64.zip"
+rm -f -- "$archive"
+(cd "$work" && zip -qr "$archive" bin-helper.exe bin)

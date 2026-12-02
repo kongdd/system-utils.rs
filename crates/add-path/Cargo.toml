@@ -5,6 +5,10 @@ edition = "2024"
 # Test files are included as unit test modules.
 autotests = false
 
+[[bin]]
+name = "bin-helper"
+path = "src/bin-helper.rs"
+
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
