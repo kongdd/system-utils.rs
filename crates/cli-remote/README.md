@@ -6,18 +6,21 @@
 cargo install --path crates/cli-remote --bin remote-editor
 remote-editor ~/project
 remote-editor ~/project --zed
+remote-editor my-server:~/project
 remote-editor /home/user/project --host my-server
 remote-editor /mnt/x/project --host nas
 ```
 
-默认使用 VSCode 和当前目录；相对路径按本机当前目录转换为绝对路径。使用 `--host nas` 时，按 [nas-path](#nas-path) 规则转换路径；其他主机不转换。远程路径须为 Unix 路径，主机使用 SSH 配置中的别名，Windows 使用 `code.cmd`。
+默认使用 VSCode。本地相对路径按本机当前目录解析；远程相对路径和 `~` 按远程主目录解析。远程路径须为 Unix 路径，主机使用 SSH 配置中的别名。主机为 `nas` 时，传入的绝对路径按 [nas-path](#nas-path) 规则转换。Windows 使用 `code.cmd`。
 
 ## remote-open
 
-通过 SSH 在远程 macOS 上用默认程序打开共享文件。两台机器须将 NAS 挂载到相同路径；相对路径按本机当前目录转换为绝对路径。
+通过 SSH 在远程 macOS 上用默认程序打开文件。相对路径和 `~` 按远程主目录解析，远程绝对路径原样使用。
 
 ```bash
+remote-open my-server:~/file.pdf
 remote-open --host my-server ./file.pdf
+remote-open --host my-server /Volumes/share/file.pdf
 ```
 
 ## nas-path

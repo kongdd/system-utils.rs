@@ -1,31 +1,24 @@
 use clap::Parser;
-use std::{
-    path::PathBuf,
-    process::{Command, ExitCode},
-};
+use cli_remote::{remote_absolute, remote_target};
+use std::process::{Command, ExitCode};
 
 #[derive(Parser)]
-#[command(about = "在远程主机上用默认程序打开共享文件")]
+#[command(about = "在远程 macOS 上用默认程序打开文件")]
 struct Args {
     /// SSH 配置中的主机别名
     #[arg(long)]
-    host: String,
-    /// 共享文件路径，相对路径按本机当前目录解析
-    file: PathBuf,
+    host: Option<String>,
+    /// 文件路径，支持 SSH别名:路径；相对路径和 ~ 按远程主目录解析
+    file: String,
 }
 
 fn run(args: Args) -> Result<(), String> {
-    if args.host.is_empty()
-        || !args.host.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-        || args.host.starts_with('-')
-    {
-        return Err("远程主机须为 SSH 别名".into());
-    }
-    let path = std::path::absolute(args.file).map_err(|e| format!("无效路径：{e}"))?;
-    let path = path.to_str().ok_or("路径须为 UTF-8")?;
+    let (host, path) = remote_target(args.host.as_deref(), &args.file)
+        .ok_or("请使用 --host 或 SSH别名:路径 指定远程主机")?;
+    let path = remote_absolute(host, path)?;
     let command = format!("open -- '{}'", path.replace('\'', "'\\''"));
     let status = Command::new("ssh")
-        .args([&args.host, &command])
+        .args(["--", host, &command])
         .status()
         .map_err(|e| format!("无法启动 ssh：{e}"))?;
     if status.success() {

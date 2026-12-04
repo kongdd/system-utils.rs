@@ -1,4 +1,5 @@
 use clap::Parser;
+use cli_remote::valid_host;
 use std::process::{Command, ExitCode};
 
 #[derive(Parser)]
@@ -16,10 +17,7 @@ struct Args {
 }
 
 fn ssh_command(args: &Args) -> Result<Command, String> {
-    if args.host.is_empty()
-        || args.host.starts_with('-')
-        || !args.host.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-    {
+    if !valid_host(&args.host) {
         return Err("远程主机须为 SSH 别名".into());
     }
     if args.command.trim().is_empty() {

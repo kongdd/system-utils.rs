@@ -1,7 +1,6 @@
 use clap::Parser;
-use cli_remote::nas_path;
+use cli_remote::{nas_path, remote_absolute, remote_target};
 use std::{
-    borrow::Cow,
     fmt::Write,
     process::{Command, ExitCode},
 };
@@ -9,10 +8,10 @@ use std::{
 #[derive(Parser)]
 #[command(
     about = "用 VSCode 或 Zed 打开本地或 SSH 远程路径",
-    after_help = "示例：\n  remote-editor .\n  remote-editor ~/project --zed\n  remote-editor /home/user/project --host my-server\n  remote-editor /mnt/x/project --host nas\n\n远程相对路径按本机当前目录解析。使用 --host nas 时，按 nas-path 规则转换路径。"
+    after_help = "示例：\n  remote-editor .\n  remote-editor amd:~\n  remote-editor amd:~/project --zed\n  remote-editor /mnt/x/project --host nas\n\n远程相对路径和 ~ 按远程主目录解析。NAS 的绝对路径按 nas-path 规则转换。"
 )]
 struct Args {
-    /// 项目路径，默认为当前目录
+    /// 项目路径，支持 SSH别名:路径，默认为当前目录
     #[arg(default_value = ".")]
     path: String,
     /// 使用 VSCode（默认）
@@ -26,8 +25,7 @@ struct Args {
     host: Option<String>,
 }
 
-fn remote_uri(host: &str, path: &str, zed: bool) -> Result<String, &'static str> {
-    let path = if host == "nas" { Cow::Owned(nas_path(path)?) } else { Cow::Borrowed(path) };
+fn remote_uri(host: &str, path: &str, zed: bool) -> String {
     let mut uri =
         if zed { format!("ssh://{host}") } else { format!("vscode-remote://ssh-remote+{host}") };
     for b in path.bytes() {
@@ -37,27 +35,25 @@ fn remote_uri(host: &str, path: &str, zed: bool) -> Result<String, &'static str>
             write!(uri, "%{b:02X}").unwrap();
         }
     }
-    Ok(uri)
+    uri
 }
 
 fn run(args: Args) -> Result<(), String> {
-    let editor = if args.zed { "zed" } else { "code" };
-    let binary = if cfg!(windows) && !args.zed { "code.cmd" } else { editor };
-    let mut cmd = Command::new(binary);
-    if let Some(host) = args.host {
-        if host.is_empty()
-            || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-        {
-            return Err("远程主机须为 SSH 别名".into());
-        }
-        let absolute = if args.path.starts_with('/') {
-            args.path.into()
+    let editor = if args.zed {
+        "zed"
+    } else if cfg!(windows) {
+        "code.cmd"
+    } else {
+        "code"
+    };
+    let mut cmd = Command::new(editor);
+    if let Some((host, path)) = remote_target(args.host.as_deref(), &args.path) {
+        let path = if host == "nas" && path.starts_with('/') {
+            nas_path(path)?
         } else {
-            std::path::absolute(&args.path).map_err(|e| format!("无效路径：{e}"))?
+            remote_absolute(host, path)?
         };
-        let remote_path =
-            absolute.to_str().filter(|p| p.starts_with('/')).ok_or("远程路径须为 Unix 绝对路径")?;
-        let uri = remote_uri(&host, remote_path, args.zed)?;
+        let uri = remote_uri(host, &path, args.zed);
         if !args.zed {
             cmd.arg("--folder-uri");
         }
@@ -89,21 +85,14 @@ mod tests {
     use super::remote_uri;
 
     #[test]
-    fn converts_nas_paths_before_encoding() {
-        let path = "/mnt/x/my project";
+    fn encodes_remote_paths() {
         assert_eq!(
-            remote_uri("nas", path, false).unwrap(),
-            "vscode-remote://ssh-remote+nas/volume2/GitHub/my%20project"
+            remote_uri("amd", "/home/remote/my project", false),
+            "vscode-remote://ssh-remote+amd/home/remote/my%20project"
         );
-        assert_eq!(remote_uri("nas", path, true).unwrap(), "ssh://nas/volume2/GitHub/my%20project");
-    }
-
-    #[test]
-    fn requires_mapped_paths_for_nas_only() {
-        assert!(remote_uri("nas", "/home/user/project", false).is_err());
         assert_eq!(
-            remote_uri("my-server", "/mnt/x/project", true).unwrap(),
-            "ssh://my-server/mnt/x/project"
+            remote_uri("nas", "/volume2/GitHub/my project", true),
+            "ssh://nas/volume2/GitHub/my%20project"
         );
     }
 }
