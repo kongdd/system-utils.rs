@@ -7,13 +7,6 @@ autotests = false
 [dependencies]
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-strip = true
-panic = "abort"
-
 [[bin]]
 name = "remote-editor"
 path = "src/remote-editor.rs"
