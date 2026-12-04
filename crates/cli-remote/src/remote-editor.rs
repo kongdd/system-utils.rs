@@ -1,5 +1,5 @@
 use clap::Parser;
-use cli_remote::{nas_path, remote_absolute, remote_target};
+use cli_remote::{nas_path, remote_absolute, remote_target, unexpand_local_home};
 use std::{
     fmt::Write,
     process::{Command, ExitCode},
@@ -8,7 +8,7 @@ use std::{
 #[derive(Parser)]
 #[command(
     about = "用 VSCode 或 Zed 打开本地或 SSH 远程路径",
-    after_help = "示例：\n  remote-editor .\n  remote-editor amd:~\n  remote-editor amd:~/project --zed\n  remote-editor /mnt/x/project --host nas\n\n远程相对路径和 ~ 按远程主目录解析。NAS 的绝对路径按 nas-path 规则转换。"
+    after_help = "示例：\n  remote-editor .\n  remote-editor amd:~\n  remote-editor --host amd ~/project --zed\n  remote-editor /mnt/x/project --host nas\n\n远程相对路径和 ~ 按远程主目录解析。--host 也会将本机主目录下的路径映射到远程主目录；用 主机:绝对路径 可避免此映射。NAS 的绝对路径按 nas-path 规则转换。"
 )]
 struct Args {
     /// 项目路径，支持 SSH别名:路径，默认为当前目录
@@ -48,6 +48,10 @@ fn run(args: Args) -> Result<(), String> {
     };
     let mut cmd = Command::new(editor);
     if let Some((host, path)) = remote_target(args.host.as_deref(), &args.path) {
+        // Shell 展开的 `~` 与手写的本机绝对路径无法区分。
+        // 因此 `--host` 一律映射本机主目录下的路径；用 `主机:绝对路径` 跳过映射。
+        let home_path = args.host.as_ref().and_then(|_| unexpand_local_home(path));
+        let path = home_path.as_deref().unwrap_or(path);
         let path = if host == "nas" && path.starts_with('/') {
             nas_path(path)?
         } else {

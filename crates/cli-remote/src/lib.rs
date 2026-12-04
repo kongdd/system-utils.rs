@@ -1,4 +1,8 @@
-use std::process::{Command, Stdio};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 pub fn valid_host(host: &str) -> bool {
     !host.is_empty()
@@ -16,6 +20,20 @@ pub fn remote_target<'a>(host: Option<&'a str>, path: &'a str) -> Option<(&'a st
         return None;
     }
     valid_host(host).then_some((host, path))
+}
+
+/// 将本机主目录及其子路径缩写为 `~/...`，其他路径返回 `None`。
+pub fn unexpand_local_home(path: &str) -> Option<String> {
+    let home = env::var_os("HOME")
+        .filter(|home| Path::new(home).is_absolute())
+        .map(PathBuf::from)
+        .or_else(env::home_dir)?;
+    if !home.is_absolute() || home.parent().is_none() {
+        return None;
+    }
+    let relative = Path::new(path).strip_prefix(home).ok()?.to_str()?;
+    let relative = if cfg!(windows) { relative.replace('\\', "/") } else { relative.to_owned() };
+    Some(format!("~/{relative}"))
 }
 
 /// 相对路径和 `~` 按 SSH 主机的主目录解析；绝对路径原样返回。

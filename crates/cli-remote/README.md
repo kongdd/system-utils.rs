@@ -7,11 +7,12 @@ cargo install --path crates/cli-remote --bin remote-editor
 remote-editor ~/project
 remote-editor ~/project --zed
 remote-editor my-server:~/project
+remote-editor --host my-server ~/project
 remote-editor /home/user/project --host my-server
 remote-editor /mnt/x/project --host nas
 ```
 
-默认使用 VSCode。本地相对路径按本机当前目录解析；远程相对路径和 `~` 按远程主目录解析。远程路径须为 Unix 路径，主机使用 SSH 配置中的别名。主机为 `nas` 时，传入的绝对路径按 [nas-path](#nas-path) 规则转换。Windows 使用 `code.cmd`。
+默认使用 VSCode。本地相对路径按本机当前目录解析；远程相对路径和 `~` 按远程主目录解析。使用 `--host` 时，本机主目录下的绝对路径也映射到远程主目录，因此 `~/project` 无需加引号；若要原样传入同名绝对路径，使用 `my-server:/绝对路径`。远程路径须为 Unix 路径，主机使用 SSH 配置中的别名。主机为 `nas` 时，传入的绝对路径按 [nas-path](#nas-path) 规则转换。Windows 使用 `code.cmd`。
 
 ## remote-open
 

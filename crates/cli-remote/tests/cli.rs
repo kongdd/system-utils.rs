@@ -16,6 +16,27 @@ fn prints_help() {
 
 #[cfg(unix)]
 #[test]
+fn maps_expanded_local_home_with_explicit_host() {
+    for (args, expected) in [
+        (["--host", "amd", "/Users/local"].as_slice(), "/home/remote"),
+        (&["--host", "amd", "/Users/local/my project"], "/home/remote/my%20project"),
+        (&["--host", "amd", "/Users/local-other/project"], "/Users/local-other/project"),
+        (&["amd:/Users/local/project"], "/Users/local/project"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_remote-editor"))
+            .env("HOME", "/Users/local")
+            .env("PATH", concat!(env!("CARGO_MANIFEST_DIR"), "/tests"))
+            .arg("--zed")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {:?}", output.stderr);
+        assert_eq!(output.stdout, format!("ssh://amd{expected}\n").as_bytes());
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn resolves_paths_under_remote_home() {
     for (path, expected) in [
         ("", "/home/remote"),
