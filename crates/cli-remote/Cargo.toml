@@ -2,9 +2,7 @@
 name = "cli-remote"
 version = "0.1.0"
 edition = "2021"
-
-[lib]
-path = "lib.rs"
+autotests = false
 
 [dependencies]
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
@@ -18,16 +16,19 @@ panic = "abort"
 
 [[bin]]
 name = "remote-editor"
-path = "remote-editor.rs"
+path = "src/remote-editor.rs"
 
 [[bin]]
 name = "remote-open"
-path = "remote-open.rs"
+path = "src/remote-open.rs"
 
 [[bin]]
 name = "remote-run"
-path = "remote-run.rs"
+path = "src/remote-run.rs"
 
 [[bin]]
 name = "nas-path"
-path = "nas-path.rs"
+path = "src/nas-path.rs"
+
+[[test]]
+name = "cli"
