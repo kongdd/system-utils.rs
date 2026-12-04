@@ -26,7 +26,16 @@ pub fn remote_absolute(host: &str, path: &str) -> Result<String, String> {
     if path.starts_with('/') {
         return Ok(path.to_owned());
     }
-    Ok(join_remote_home(remote_home(host)?, path))
+    let home = remote_home(host)?;
+    let relative = match path {
+        "." | "~" => "",
+        _ => path.strip_prefix("~/").unwrap_or(path),
+    };
+    Ok(if relative.is_empty() {
+        home
+    } else {
+        format!("{}/{relative}", home.trim_end_matches('/'))
+    })
 }
 
 fn remote_home(host: &str) -> Result<String, String> {
@@ -47,18 +56,6 @@ fn remote_home(host: &str) -> Result<String, String> {
         return Err(invalid());
     }
     Ok(home)
-}
-
-fn join_remote_home(home: String, path: &str) -> String {
-    let relative = match path {
-        "." | "~" => "",
-        _ => path.strip_prefix("~/").unwrap_or(path),
-    };
-    if relative.is_empty() {
-        home
-    } else {
-        format!("{}/{relative}", home.trim_end_matches('/'))
-    }
 }
 
 /// 将受支持的 /mnt 挂载路径转换为 NAS 上的绝对路径。

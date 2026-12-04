@@ -1,0 +1,6 @@
+#!/bin/sh
+case "$1" in
+    -T) printf '%s\n' /home/remote ;;
+    --) printf '%s\n' "$3" ;;
+    *) exit 1 ;;
+esac
