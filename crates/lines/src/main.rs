@@ -76,7 +76,7 @@ fn close_dir(dirs: &mut Vec<Entry>) {
     }
 }
 
-fn scan(dir: &Path, exts: &[&str], tests: bool) -> Result<(Vec<Entry>, usize), Box<dyn Error>> {
+fn scan(dir: &Path, exts: &[&str], tests: bool) -> Result<(Entry, usize), Box<dyn Error>> {
     let walk = WalkBuilder::new(dir)
         .standard_filters(false)
         .hidden(true)
@@ -92,7 +92,7 @@ fn scan(dir: &Path, exts: &[&str], tests: bool) -> Result<(Vec<Entry>, usize), B
         })
         .sort_by_file_name(|a, b| a.cmp(b))
         .build();
-    let mut dirs = vec![Entry { name: OsString::new(), lines: 0, children: Vec::new() }];
+    let mut dirs = vec![Entry { name: dir.as_os_str().to_owned(), lines: 0, children: Vec::new() }];
     let mut longest = 0;
 
     for item in walk {
@@ -135,7 +135,7 @@ fn scan(dir: &Path, exts: &[&str], tests: bool) -> Result<(Vec<Entry>, usize), B
     while dirs.len() > 1 {
         close_dir(&mut dirs);
     }
-    Ok((dirs.pop().unwrap().children, longest))
+    Ok((dirs.pop().unwrap(), longest))
 }
 
 fn display_name(name: &OsStr) -> Cow<'_, str> {
@@ -155,12 +155,9 @@ fn display_name(name: &OsStr) -> Cow<'_, str> {
     Cow::Owned(escaped)
 }
 
-fn tree_width(entries: &[Entry]) -> usize {
-    entries
-        .iter()
-        .map(|entry| 4 + display_name(&entry.name).width().max(tree_width(&entry.children)))
-        .max()
-        .unwrap_or(0)
+fn tree_width(entry: &Entry) -> usize {
+    let children_width = entry.children.iter().map(tree_width).max().unwrap_or(0);
+    (4 + display_name(&entry.name).width()).max(2 + children_width)
 }
 
 fn format_count(lines: usize) -> String {
@@ -200,9 +197,22 @@ fn print_tree(
     lines_per_mark: usize,
 ) -> io::Result<()> {
     for (i, entry) in entries.iter().enumerate() {
-        let last = i + 1 == entries.len();
-        let branch = if last { "└── " } else { "├── " };
-        let is_dir = !entry.children.is_empty();
+        let first = i == 0;
+        let has_children = !entry.children.is_empty();
+        let is_dir = prefix.is_empty() || has_children;
+        if has_children {
+            let len = prefix.len();
+            prefix.push_str(if first { "  " } else { "│ " });
+            print_tree(out, &entry.children, prefix, thresholds, column, lines_per_mark)?;
+            prefix.truncate(len);
+        }
+
+        let branch = match (first, has_children) {
+            (true, true) => "┌─┴ ",
+            (false, true) => "├─┴ ",
+            (true, false) => "┌── ",
+            (false, false) => "├── ",
+        };
         let lines = entry.lines;
         let (name_style, count_style) = if is_dir {
             (DIRECTORY, BOLD)
@@ -220,13 +230,6 @@ fn print_tree(
             count_style,
             if is_dir { 0 } else { lines.div_ceil(lines_per_mark) },
         )?;
-
-        if is_dir {
-            let len = prefix.len();
-            prefix.push_str(if last { "    " } else { "│   " });
-            print_tree(out, &entry.children, prefix, thresholds, column, lines_per_mark)?;
-            prefix.truncate(len);
-        }
     }
     Ok(())
 }
@@ -353,19 +356,22 @@ fn run() -> Result<(), Box<dyn Error>> {
     let defaults = Thresholds::load()?;
     let thresholds =
         Thresholds::new(n_warn.unwrap_or(defaults.warn), n_bad.unwrap_or(defaults.bad))?;
-    let (entries, longest) = scan(&dir, &exts, tests)?;
+    let (root, longest) = scan(&dir, &exts, tests)?;
     let lines_per_mark = longest.div_ceil(BAR.len()).max(10);
     let mut out = BufWriter::new(anstream::stdout().lock());
     if filtering {
-        print_filtered(&mut out, &entries, thresholds, warn, bad, lines_per_mark)?;
-        return Ok(out.flush()?);
+        print_filtered(&mut out, &root.children, thresholds, warn, bad, lines_per_mark)?;
+    } else {
+        let column = tree_width(&root) + format_count(root.lines).len() + 2;
+        print_tree(
+            &mut out,
+            std::slice::from_ref(&root),
+            &mut String::new(),
+            thresholds,
+            column,
+            lines_per_mark,
+        )?;
     }
-    let total: usize = entries.iter().map(|entry| entry.lines).sum();
-    let root = display_name(dir.as_os_str());
-    let column = root.width().max(tree_width(&entries)) + format_count(total).len() + 2;
-    write!(out, "{DIRECTORY}{root}{RESET}")?;
-    print_count(&mut out, column, root.width(), total, BOLD, 0)?;
-    print_tree(&mut out, &entries, &mut String::new(), thresholds, column, lines_per_mark)?;
     out.flush()?;
     Ok(())
 }

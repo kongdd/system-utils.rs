@@ -30,6 +30,7 @@ fn prints_matching_files_and_directory_totals() {
         ("b/skip.r", b"ignored\n"),
         (".hidden/skip.rs", b"ignored\n"),
         ("main.rs", b"a\n\nb\n"),
+        ("z/late.rs", b"line\n"),
     ] {
         let path = dir.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -41,12 +42,14 @@ fn prints_matching_files_and_directory_totals() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         concat!(
-            ".                   (5)\n",
-            "├── a               (2)\n",
-            "│   ├── nested      (2)\n",
-            "│   │   └── 统计.R  (2) +\n",
-            "│   └── zero.rs     (0)\n",
-            "└── main.rs         (3) +\n",
+            "      ┌── 统计.R  (2) +\n",
+            "    ┌─┴ nested    (2)\n",
+            "    ├── zero.rs   (0)\n",
+            "  ┌─┴ a           (2)\n",
+            "  ├── main.rs     (3) +\n",
+            "  │ ┌── late.rs   (1) +\n",
+            "  ├─┴ z           (1)\n",
+            "┌─┴ .             (6)\n",
         ),
     );
 }
@@ -65,7 +68,10 @@ fn scans_only_the_requested_directory() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(String::from_utf8(output.stdout).unwrap(), "source code  (1)\n└── main.rs  (1) +\n");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "  ┌── main.rs    (1) +\n┌─┴ source code  (1)\n"
+    );
 }
 
 #[test]
@@ -76,7 +82,9 @@ fn marks_only_long_files_at_the_default_thresholds() {
     }
 
     let stdout = colored_output(dir.path());
-    assert!(stdout.starts_with("\x1b[1;36m.\x1b[0m            \x1b[1m(1,800)\x1b[0m\n"));
+    assert!(
+        stdout.ends_with("\x1b[90m┌─┴ \x1b[0m\x1b[1;36m.\x1b[0m          \x1b[1m(1,800)\x1b[0m\n")
+    );
     assert!(stdout.contains("\x1b[0mn299.rs\x1b[0m    (299) ++++++++++\x1b[0m"));
     assert!(stdout.contains("\x1b[1;33mn300.rs\x1b[0m    \x1b[1;33m(300) ++++++++++\x1b[0m"));
     assert!(
@@ -234,7 +242,7 @@ fn honors_nested_gitignore_and_parent_rules() {
     let output = lines(dir.path()).args(["-d", "src", "--exts", "rs"]).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert_eq!(stdout, "src          (1)\n└── keep.rs  (1) +\n");
+    assert_eq!(stdout, "  ┌── keep.rs  (1) +\n┌─┴ src        (1)\n");
 
     let output =
         lines(dir.path()).args(["--warn", "--n-warn", "1", "--exts", "rs"]).output().unwrap();
@@ -253,13 +261,21 @@ fn escapes_control_characters_before_aligning_counts() {
         fs::write(dir.path().join(name), b"line\n").unwrap();
     }
     for (flags, expected) in [
-        (&[][..], ".            (2)\n├── a\\nb.rs  (1) +\n└── z.rs     (1) +\n"),
+        (&[][..], "  ┌── a\\nb.rs  (1) +\n  ├── z.rs     (1) +\n┌─┴ .          (2)\n"),
         (&["--n-warn=1"], "a\\nb.rs  (1) +\nz.rs     (1) +\n"),
     ] {
         let output = lines(dir.path()).args(["--exts", "rs"]).args(flags).output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
     }
+}
+
+#[test]
+fn prints_only_the_root_when_no_files_match() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = lines(dir.path()).args(["--exts", "rs"]).output().unwrap();
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "┌── .  (0)\n");
 }
 
 #[test]
