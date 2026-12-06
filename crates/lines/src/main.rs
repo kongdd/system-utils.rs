@@ -23,6 +23,7 @@ const BAD: &str = "\x1b[1;31m";
 const BRANCH: &str = "\x1b[90m";
 const RESET: &str = "\x1b[0m";
 const BAR: &str = "++++++++++++++++++++";
+const INVERTED_LEVELS: usize = 2;
 
 struct Entry {
     name: OsString,
@@ -188,48 +189,87 @@ fn print_count(
     writeln!(out, "{RESET}")
 }
 
-fn print_tree(
+fn print_entry(
     out: &mut impl Write,
-    entries: &[Entry],
-    prefix: &mut String,
+    entry: &Entry,
+    prefix: &str,
+    (corner, joint): (char, char),
     thresholds: Thresholds,
     column: usize,
     lines_per_mark: usize,
 ) -> io::Result<()> {
+    let is_dir = prefix.is_empty() || !entry.children.is_empty();
+    let lines = entry.lines;
+    let (name_style, count_style) = if is_dir {
+        (DIRECTORY, BOLD)
+    } else {
+        let color = Level::of(lines, thresholds).color();
+        (color, color)
+    };
+    let name = display_name(&entry.name);
+    write!(out, "{BRANCH}{prefix}{corner}─{joint} {RESET}{name_style}{name}{RESET}")?;
+    print_count(
+        out,
+        column,
+        prefix.width() + 4 + name.width(),
+        lines,
+        count_style,
+        if is_dir { 0 } else { lines.div_ceil(lines_per_mark) },
+    )
+}
+
+fn print_tree(
+    out: &mut impl Write,
+    entries: &[Entry],
+    prefix: &mut String,
+    depth: usize,
+    thresholds: Thresholds,
+    column: usize,
+    lines_per_mark: usize,
+) -> io::Result<()> {
+    let bottom_up = depth < INVERTED_LEVELS;
+    let parent_below = depth <= INVERTED_LEVELS;
     for (i, entry) in entries.iter().enumerate() {
-        let first = i == 0;
-        let has_children = !entry.children.is_empty();
-        let is_dir = prefix.is_empty() || has_children;
-        if has_children {
+        let first = parent_below && i == 0;
+        let last = !parent_below && i + 1 == entries.len();
+        let corner = if first {
+            '┌'
+        } else if last {
+            '└'
+        } else {
+            '├'
+        };
+        let joint = if entry.children.is_empty() {
+            '─'
+        } else if bottom_up {
+            '┴'
+        } else {
+            '┬'
+        };
+        let print = |out: &mut _, prefix: &str| {
+            print_entry(out, entry, prefix, (corner, joint), thresholds, column, lines_per_mark)
+        };
+        if !bottom_up {
+            print(out, prefix)?;
+        }
+        if !entry.children.is_empty() {
             let len = prefix.len();
-            prefix.push_str(if first { "  " } else { "│ " });
-            print_tree(out, &entry.children, prefix, thresholds, column, lines_per_mark)?;
+            let has_stem = if bottom_up { !first } else { !last };
+            prefix.push_str(if has_stem { "│ " } else { "  " });
+            print_tree(
+                out,
+                &entry.children,
+                prefix,
+                depth + 1,
+                thresholds,
+                column,
+                lines_per_mark,
+            )?;
             prefix.truncate(len);
         }
-
-        let branch = match (first, has_children) {
-            (true, true) => "┌─┴ ",
-            (false, true) => "├─┴ ",
-            (true, false) => "┌── ",
-            (false, false) => "├── ",
-        };
-        let lines = entry.lines;
-        let (name_style, count_style) = if is_dir {
-            (DIRECTORY, BOLD)
-        } else {
-            let color = Level::of(lines, thresholds).color();
-            (color, color)
-        };
-        let name = display_name(&entry.name);
-        write!(out, "{BRANCH}{prefix}{branch}{RESET}{name_style}{name}{RESET}")?;
-        print_count(
-            out,
-            column,
-            prefix.as_str().width() + branch.width() + name.width(),
-            lines,
-            count_style,
-            if is_dir { 0 } else { lines.div_ceil(lines_per_mark) },
-        )?;
+        if bottom_up {
+            print(out, prefix)?;
+        }
     }
     Ok(())
 }
@@ -367,6 +407,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             &mut out,
             std::slice::from_ref(&root),
             &mut String::new(),
+            0,
             thresholds,
             column,
             lines_per_mark,

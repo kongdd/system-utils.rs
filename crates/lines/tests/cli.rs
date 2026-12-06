@@ -42,8 +42,8 @@ fn prints_matching_files_and_directory_totals() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         concat!(
-            "      ┌── 统计.R  (2) +\n",
-            "    ┌─┴ nested    (2)\n",
+            "    ┌─┬ nested    (2)\n",
+            "    │ └── 统计.R  (2) +\n",
             "    ├── zero.rs   (0)\n",
             "  ┌─┴ a           (2)\n",
             "  ├── main.rs     (3) +\n",
