@@ -25,7 +25,7 @@ fn prints_matching_files_and_directory_totals() {
     let dir = tempfile::tempdir().unwrap();
     for (path, contents) in [
         ("a/nested/统计.R", &b"\r\n\xff"[..]),
-        ("a/zero.rs", b""),
+        ("a/file.rs", b""),
         ("b/skip.txt", b"ignored\n"),
         ("b/skip.r", b"ignored\n"),
         (".hidden/skip.rs", b"ignored\n"),
@@ -44,11 +44,11 @@ fn prints_matching_files_and_directory_totals() {
         concat!(
             "    ┌─┬ nested    (2)\n",
             "    │ └── 统计.R  (2) +\n",
-            "    ├── zero.rs   (0)\n",
+            "    ├── file.rs   (0)\n",
             "  ┌─┴ a           (2)\n",
-            "  ├── main.rs     (3) +\n",
             "  │ ┌── late.rs   (1) +\n",
             "  ├─┴ z           (1)\n",
+            "  ├── main.rs     (3) +\n",
             "┌─┴ .             (6)\n",
         ),
     );

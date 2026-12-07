@@ -229,7 +229,9 @@ fn print_tree(
 ) -> io::Result<()> {
     let bottom_up = depth < INVERTED_LEVELS;
     let parent_below = depth <= INVERTED_LEVELS;
-    for (i, entry) in entries.iter().enumerate() {
+    let dirs = entries.iter().filter(|entry| !entry.children.is_empty());
+    let files = entries.iter().filter(|entry| entry.children.is_empty());
+    for (i, entry) in dirs.chain(files).enumerate() {
         let first = parent_below && i == 0;
         let last = !parent_below && i + 1 == entries.len();
         let corner = if first {
